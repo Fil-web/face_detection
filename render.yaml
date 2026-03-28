@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: face-recognition-app
+    runtime: docker
+    plan: starter
+    dockerfilePath: ./Dockerfile.prod
+    autoDeploy: true
+    healthCheckPath: /api/health
+    envVars:
+      - key: APP_PORT
+        value: 5002
+      - key: GUNICORN_WORKERS
+        value: 2
+      - key: GUNICORN_THREADS
+        value: 4
+      - key: GUNICORN_TIMEOUT
+        value: 120

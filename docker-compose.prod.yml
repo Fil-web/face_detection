@@ -1,0 +1,46 @@
+services:
+  app:
+    container_name: face_recognition_app
+    build:
+      context: .
+      dockerfile: Dockerfile.prod
+    expose:
+      - "${APP_PORT:-5002}"
+    environment:
+      APP_PORT: "${APP_PORT:-5002}"
+      GUNICORN_WORKERS: "${GUNICORN_WORKERS:-2}"
+      GUNICORN_THREADS: "${GUNICORN_THREADS:-4}"
+      GUNICORN_TIMEOUT: "${GUNICORN_TIMEOUT:-120}"
+    volumes:
+      - ./known_people:/app/known_people
+      - ./detections:/app/detections
+      - ./logs:/app/logs
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:5002/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
+  caddy:
+    container_name: face_recognition_caddy
+    image: caddy:2-alpine
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      APP_DOMAIN: "${APP_DOMAIN:-localhost}"
+      APP_PORT: "${APP_PORT:-5002}"
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:

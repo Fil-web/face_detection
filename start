@@ -1,0 +1,83 @@
+#!/bin/zsh
+set -e
+
+cd /Users/fil/Desktop/face_recognition
+
+APP_URL="http://127.0.0.1:5002"
+LOG_FILE="logs/browser_app.out"
+PID_FILE="logs/browser_app.pid"
+
+echo "[1/4] Готовлю локальное окружение..."
+if [ ! -d ".venv" ]; then
+  python3 -m venv .venv
+fi
+
+source .venv/bin/activate
+
+echo "[2/4] Устанавливаю зависимости..."
+pip install --upgrade pip wheel "setuptools<81"
+pip install -r requirements.txt
+pip install -r requirements_local.txt
+
+mkdir -p logs
+
+if [ -f "$PID_FILE" ]; then
+  OLD_PID=$(cat "$PID_FILE" || true)
+  if [ -n "$OLD_PID" ] && kill -0 "$OLD_PID" 2>/dev/null; then
+    echo "[3/4] Останавливаю прошлый процесс ($OLD_PID)..."
+    kill "$OLD_PID" || true
+    sleep 1
+  fi
+fi
+
+if lsof -nP -iTCP:5002 -sTCP:LISTEN >/dev/null 2>&1; then
+  PORT_PID=$(lsof -tiTCP:5002 -sTCP:LISTEN | head -n 1)
+  if [ -n "$PORT_PID" ]; then
+    echo "[3/4] Освобождаю порт 5002 (PID $PORT_PID)..."
+    kill "$PORT_PID" || true
+    sleep 1
+  fi
+fi
+
+echo "[3/4] Запускаю приложение в фоне..."
+APP_PID=$(
+  ./.venv/bin/python3 - <<'PY'
+import subprocess
+from pathlib import Path
+
+root = Path("/Users/fil/Desktop/face_recognition")
+log_path = root / "logs" / "browser_app.out"
+python_bin = root / ".venv" / "bin" / "python3"
+app_path = root / "examples" / "browser_face_recognition_app.py"
+
+with log_path.open("ab") as log_file:
+    process = subprocess.Popen(
+        [str(python_bin), str(app_path)],
+        cwd=str(root),
+        stdin=subprocess.DEVNULL,
+        stdout=log_file,
+        stderr=subprocess.STDOUT,
+        start_new_session=True,
+        close_fds=True,
+    )
+
+print(process.pid)
+PY
+)
+echo "$APP_PID" > "$PID_FILE"
+
+echo "[4/4] Жду готовности сервера..."
+for _ in {1..30}; do
+  if curl -fsS "$APP_URL" >/dev/null 2>&1; then
+    echo "Сервер запущен: $APP_URL"
+    echo "PID: $APP_PID"
+    echo "Лог: /Users/fil/Desktop/face_recognition/$LOG_FILE"
+    open "$APP_URL"
+    exit 0
+  fi
+  sleep 1
+done
+
+echo "Сервер не поднялся. Последние строки лога:"
+tail -n 40 "$LOG_FILE" || true
+exit 1

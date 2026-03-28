@@ -1,0 +1,32 @@
+services:
+  face_recognition:
+    container_name: face_recognition
+    build:
+      context: .
+    working_dir: /app
+    command:
+      [
+        "sh",
+        "-c",
+        "PORT_TO_BIND=\"${PORT:-${APP_PORT:-5002}}\" && exec gunicorn \"$${APP_MODULE:-wsgi:application}\" --bind 0.0.0.0:$${PORT_TO_BIND} --workers $${GUNICORN_WORKERS:-2} --threads $${GUNICORN_THREADS:-4} --timeout $${GUNICORN_TIMEOUT:-120} --access-logfile - --error-logfile -",
+      ]
+    ports:
+      - "5002:5002"
+    volumes:
+      - ./known_people:/app/known_people
+      - ./detections:/app/detections
+      - ./logs:/app/logs
+    environment:
+      - PYTHONUNBUFFERED=1
+      - APP_PORT=5002
+      - GUNICORN_WORKERS=2
+      - GUNICORN_THREADS=4
+      - GUNICORN_TIMEOUT=120
+      - APP_MODULE=wsgi:application
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:5002/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped

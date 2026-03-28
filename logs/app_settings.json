@@ -1,0 +1,14 @@
+{
+  "show_points": false,
+  "mirrored": false,
+  "threshold": 0.48,
+  "save_mode_policy": "known_only",
+  "gallery_limit": 120,
+  "gallery_sort": "newest",
+  "quiet_mode": false,
+  "profile": "home",
+  "camera_id": "",
+  "quality_mode": "balanced",
+  "compact_mode": true,
+  "theme_mode": "light"
+}

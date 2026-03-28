@@ -1,0 +1,25 @@
+#!/bin/zsh
+set -e
+
+cd /Users/fil/Desktop/face_recognition
+
+PID_FILE="logs/browser_app.pid"
+
+if [ -f "$PID_FILE" ]; then
+  PID=$(cat "$PID_FILE" || true)
+  if [ -n "$PID" ] && kill -0 "$PID" 2>/dev/null; then
+    kill "$PID"
+    rm -f "$PID_FILE"
+    echo "Сервер остановлен (PID $PID)."
+    exit 0
+  fi
+fi
+
+if lsof -nP -iTCP:5002 -sTCP:LISTEN >/dev/null 2>&1; then
+  PID=$(lsof -tiTCP:5002 -sTCP:LISTEN | head -n 1)
+  kill "$PID"
+  echo "Сервер остановлен (PID $PID)."
+  exit 0
+fi
+
+echo "Сервер не запущен."
